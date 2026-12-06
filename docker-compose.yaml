@@ -1,0 +1,12 @@
+services:
+  notes:
+    build: .
+    image: notenest:local
+    ports:
+      - "3000:3000"
+    environment:
+      - APP_VERSION=local
+    volumes:
+      - notes-data:/app/data
+volumes:
+  notes-data:

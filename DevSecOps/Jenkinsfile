@@ -1,0 +1,50 @@
+// Security-focused pipeline: Gitleaks -> SonarQube -> OWASP -> Trivy -> ECR -> ECS
+pipeline {
+    agent any
+    environment {
+        SONAR_HOME  = tool 'Sonar'
+        AWS_REGION  = 'ap-south-1'
+        PROJECT     = 'notenest'
+        IMAGE_TAG   = "${env.BUILD_NUMBER}"
+    }
+    stages {
+        stage('Code') {
+            steps { git url: 'https://github.com/<your-user>/notenest.git', branch: 'main' }
+        }
+        stage('Secret Scan') {
+            steps { sh 'gitleaks detect --source . --config DevSecOps/gitleaks.toml --no-banner || true' }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('Sonar') {
+                    sh '$SONAR_HOME/bin/sonar-scanner -Dsonar.projectKey=notenest -Dsonar.projectName=notenest'
+                }
+            }
+        }
+        stage('Quality Gate') {
+            steps { timeout(time: 2, unit: 'MINUTES') { waitForQualityGate abortPipeline: false } }
+        }
+        stage('OWASP Dependency Check') {
+            steps {
+                dependencyCheck additionalArguments: '--scan ./', odcInstallation: 'OWASP'
+                dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
+            }
+        }
+        stage('Build & Test') {
+            steps {
+                sh 'npm install --no-audit --no-fund && npm test'
+                sh 'docker build -t $PROJECT:$IMAGE_TAG .'
+            }
+        }
+        stage('Trivy Scan (fail on CRITICAL)') {
+            steps { sh 'trivy image --severity CRITICAL --exit-code 1 $PROJECT:$IMAGE_TAG' }
+        }
+        stage('Push To ECR & Deploy') {
+            steps {
+                withCredentials([[$class: 'AmazonWebServicesCredentialsBinding', credentialsId: 'aws-creds']]) {
+                    sh './scripts/deploy-ecs.sh $IMAGE_TAG'
+                }
+            }
+        }
+    }
+}

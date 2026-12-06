@@ -1,0 +1,40 @@
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  awsRegion: ap-south-1
+  project: notenest
+  imageTag: $(Build.BuildId)
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+
+  - script: |
+      npm install --no-audit --no-fund
+      npm test
+    displayName: Install & test
+
+  - script: |
+      docker build --build-arg APP_VERSION=$(imageTag) -t $(project):$(imageTag) .
+      docker run --rm aquasec/trivy image --severity HIGH,CRITICAL --exit-code 0 $(project):$(imageTag) || true
+    displayName: Build & Trivy scan
+
+  # Define AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY as secret pipeline variables
+  - script: |
+      ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      REGISTRY=$ACCOUNT_ID.dkr.ecr.$(awsRegion).amazonaws.com
+      aws ecr get-login-password --region $(awsRegion) | docker login --username AWS --password-stdin $REGISTRY
+      docker tag $(project):$(imageTag) $REGISTRY/$(project):$(imageTag)
+      docker tag $(project):$(imageTag) $REGISTRY/$(project):latest
+      docker push $REGISTRY/$(project):$(imageTag)
+      docker push $REGISTRY/$(project):latest
+      aws ecs update-service --region $(awsRegion) --cluster $(project)-cluster --service $(project)-service --force-new-deployment
+    displayName: Push to ECR & deploy to ECS
+    env:
+      AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+      AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)

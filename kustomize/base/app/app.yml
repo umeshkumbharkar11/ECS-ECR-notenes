@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notenest
+  labels: { app: notenest }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: notenest }
+  template:
+    metadata:
+      labels: { app: notenest }
+    spec:
+      containers:
+        - name: notenest
+          image: ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/notenest:latest
+          ports: [{ containerPort: 3000 }]
+          readinessProbe: { httpGet: { path: /health, port: 3000 } }
+          livenessProbe:  { httpGet: { path: /health, port: 3000 } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notenest
+spec:
+  type: ClusterIP
+  selector: { app: notenest }
+  ports: [{ port: 80, targetPort: 3000 }]

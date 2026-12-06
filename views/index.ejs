@@ -1,0 +1,53 @@
+<%- include('partials/header') %>
+<main class="wrap">
+  <header class="hero">
+    <h1>Note<span>Nest</span></h1>
+    <p><%= total %> notes · <%= totalWords %> words · capture ideas, ship them on ECS</p>
+  </header>
+
+  <form action="/" method="GET" class="search">
+    <input name="q" value="<%= q %>" placeholder="🔍 Search notes…">
+    <% if (tag) { %><input type="hidden" name="tag" value="<%= tag %>"><% } %>
+  </form>
+
+  <form class="composer" action="/notes" method="POST">
+    <input name="title" placeholder="Title" maxlength="100">
+    <textarea name="content" rows="3" placeholder="Take a note…" maxlength="5000"></textarea>
+    <div class="row">
+      <input name="tags" placeholder="tags, comma separated">
+      <%- include('partials/colors', { colors, selected: 'default' }) %>
+      <button type="submit">Save</button>
+    </div>
+  </form>
+
+  <% if (allTags.length) { %>
+  <nav class="tags">
+    <a class="<%= !tag ? 'on' : '' %>" href="/">all</a>
+    <% allTags.forEach(t => { %><a class="<%= tag === t ? 'on' : '' %>" href="/?tag=<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %>
+  </nav>
+  <% } %>
+
+  <% if (!notes.length) { %><p class="empty">No notes found. Write your first one above ✍️</p><% } %>
+
+  <% [['📌 Pinned', pinned], ['Notes', others]].forEach(([label, group]) => { if (group.length) { %>
+    <h2 class="label"><%= label %></h2>
+    <section class="grid">
+      <% group.forEach(n => { %>
+        <article class="note <%= n.color %>">
+          <h3><%= n.title || 'Untitled' %></h3>
+          <p><%= n.content.length > 280 ? n.content.slice(0, 280) + '…' : n.content %></p>
+          <div class="chips"><% n.tags.forEach(t => { %><a href="/?tag=<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div>
+          <footer>
+            <small><%= new Date(n.updatedAt).toISOString().slice(0, 10) %></small>
+            <span class="acts">
+              <form action="/notes/<%= n.id %>/pin" method="POST"><button title="pin"><%= n.pinned ? '📌' : '📍' %></button></form>
+              <a href="/notes/<%= n.id %>/edit" title="edit">✏️</a>
+              <form action="/notes/<%= n.id %>/delete" method="POST"><button title="delete">🗑️</button></form>
+            </span>
+          </footer>
+        </article>
+      <% }) %>
+    </section>
+  <% }}) %>
+</main>
+<%- include('partials/footer', { version }) %>

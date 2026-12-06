@@ -1,0 +1,5 @@
+<div class="swatches">
+  <% colors.forEach(c => { %>
+    <label class="sw <%= c %>"><input type="radio" name="color" value="<%= c %>" <%= (selected || 'default') === c ? 'checked' : '' %>><span></span></label>
+  <% }) %>
+</div>

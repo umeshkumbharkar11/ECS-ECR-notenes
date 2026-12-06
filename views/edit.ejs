@@ -1,0 +1,15 @@
+<%- include('partials/header') %>
+<main class="wrap narrow">
+  <header class="hero"><h1>Edit <span>note</span></h1></header>
+  <form class="composer" action="/notes/<%= note.id %>" method="POST">
+    <input name="title" value="<%= note.title %>" maxlength="100" placeholder="Title">
+    <textarea name="content" rows="12" maxlength="5000"><%= note.content %></textarea>
+    <div class="row">
+      <input name="tags" value="<%= note.tags.join(', ') %>" placeholder="tags, comma separated">
+      <%- include('partials/colors', { colors, selected: note.color }) %>
+      <button type="submit">Update</button>
+      <a class="cancel" href="/">Cancel</a>
+    </div>
+  </form>
+</main>
+<%- include('partials/footer', { version }) %>
